@@ -1,0 +1,24 @@
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    container_name: perf-juice-shop
+    ports:
+      - "${APP_PORT:-3001}:3000"
+    healthcheck:
+      test: ["CMD", "/nodejs/bin/node", "-e", "fetch('http://localhost:3000/rest/admin/application-version').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  k6:
+    image: grafana/k6:latest
+    profiles: ["loadgen"]
+    depends_on:
+      juice-shop:
+        condition: service_healthy
+    environment:
+      BASE_URL: "${BASE_URL:-http://juice-shop:3000}"
+    volumes:
+      - ./dist:/scripts/dist:ro
+      - ./results:/scripts/results

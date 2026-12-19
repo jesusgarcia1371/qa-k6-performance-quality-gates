@@ -1,0 +1,152 @@
+name: k6 Performance Quality Gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Weekly baseline performance regression check every Monday at 07:00 UTC
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: perf-pipeline-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  static-analysis:
+    name: Typecheck, Lint & Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type check
+        run: npm run typecheck
+
+      - name: ESLint check
+        run: npm run lint
+
+      - name: Bundle TypeScript k6 profiles
+        run: npm run build
+
+      - name: Upload bundled k6 scripts
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-dist
+          path: dist/
+          retention-days: 1
+
+  k6-profile:
+    name: k6 ${{ matrix.label }}
+    needs: static-analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: smoke
+            label: Smoke Baseline
+          - profile: load
+            label: Load (Weighted Mix)
+          - profile: stress
+            label: Stress (Saturation)
+          - profile: spike
+            label: Spike (Flash-Sale Burst)
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download bundled k6 scripts
+        uses: actions/download-artifact@v4
+        with:
+          name: k6-dist
+          path: dist/
+
+      - name: Prepare writable results directory
+        run: mkdir -p results && chmod 777 results
+
+      - name: Start isolated OWASP Juice Shop container
+        run: docker compose up -d --wait juice-shop
+
+      - name: Run k6 ${{ matrix.profile }} profile (enforcing SLO thresholds)
+        run: docker compose run --rm k6 run /scripts/dist/${{ matrix.profile }}.js
+
+      - name: Upload k6 JSON summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-summary-${{ matrix.profile }}
+          path: results/${{ matrix.profile }}-summary.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Tear down target container
+        if: always()
+        run: docker compose down -v
+
+  publish-dashboard:
+    name: Build & Publish Live Performance Dashboard
+    needs: k6-profile
+    if: always()
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download all k6 JSON summaries
+        uses: actions/download-artifact@v4
+        with:
+          path: all-results
+          pattern: k6-summary-*
+          merge-multiple: true
+
+      - name: Generate Interactive HTML Dashboard & CI Step Summary
+        run: node scripts/generate-perf-report.mjs all-results reports
+
+      - name: Upload HTML performance dashboard artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-performance-dashboard
+          path: reports/
+          retention-days: 14
+
+      - name: Setup GitHub Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+
+      - name: Upload dashboard to GitHub Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: reports/
+
+      - name: Deploy live dashboard to GitHub Pages
+        id: deployment
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/deploy-pages@v4

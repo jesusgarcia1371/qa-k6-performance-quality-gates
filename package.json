@@ -1,0 +1,27 @@
+{
+  "name": "qa-k6-performance-quality-gates",
+  "version": "1.0.0",
+  "description": "Shift-Left Performance & Load Engineering Framework with Grafana k6, TypeScript, Docker, SLO Quality Gates, GitHub Actions CI & Live Performance Dashboard.",
+  "private": true,
+  "scripts": {
+    "app:up": "docker compose up -d --wait juice-shop",
+    "app:down": "docker compose down",
+    "perf:smoke": "docker compose run --rm k6 run /scripts/dist/smoke.js",
+    "perf:load": "docker compose run --rm k6 run /scripts/dist/load.js",
+    "perf:stress": "docker compose run --rm k6 run /scripts/dist/stress.js",
+    "perf:spike": "docker compose run --rm k6 run /scripts/dist/spike.js",
+    "build": "esbuild src/tests/smoke.ts src/tests/load.ts src/tests/stress.ts src/tests/spike.ts --bundle --platform=neutral --target=es2020 --format=esm --outdir=dist --external:k6 --external:k6/*",
+    "report:build": "node scripts/generate-perf-report.mjs results reports",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "@types/k6": "^0.54.0",
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.25.2",
+    "eslint": "^9.25.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.31.0"
+  }
+}
