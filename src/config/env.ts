@@ -34,13 +34,11 @@ export const PROFILE_SLOS: Record<
     contract_valid_rate: ['rate>0.99'],
   },
   stress: {
-    // Stress profile validates graceful survival at high concurrency (soft SLOs)
     http_req_failed: ['rate<0.05'],
     http_req_duration: ['p(95)<2000'],
     business_flow_success_rate: ['rate>0.95'],
   },
   spike: {
-    // Spike profile validates rapid recovery from sudden Black Friday traffic bursts
     http_req_failed: ['rate<0.03'],
     http_req_duration: ['p(95)<1500'],
     business_flow_success_rate: ['rate>0.96'],

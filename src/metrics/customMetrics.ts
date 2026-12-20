@@ -17,10 +17,6 @@ export interface ProfileMetadata {
   description: string;
 }
 
-/**
- * Emits a structured JSON summary file per profile (consumed by the HTML Dashboard
- * and GitHub Step Summary generators) while keeping k6's console output clean.
- */
 export function buildSummaryHandler(meta: ProfileMetadata) {
   return function handleSummary(data: Record<string, unknown>): Record<string, string> {
     const enriched = {

@@ -8,9 +8,6 @@ import {
 } from '../flows/userJourneys';
 import { buildSummaryHandler } from '../metrics/customMetrics';
 
-/**
- * Progressive concurrency ramp to identify latency inflection ("knee") and saturation limits.
- */
 export const options: Options = {
   stages: [
     { duration: '10s', target: 10 },

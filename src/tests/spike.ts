@@ -7,9 +7,6 @@ import {
 } from '../flows/userJourneys';
 import { buildSummaryHandler } from '../metrics/customMetrics';
 
-/**
- * Sudden Black Friday / flash-sale traffic burst validating resilience and post-spike recovery.
- */
 export const options: Options = {
   stages: [
     { duration: '10s', target: 4 },

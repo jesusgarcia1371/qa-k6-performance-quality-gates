@@ -43,14 +43,8 @@ function authHeaders(token: string): Record<string, string> {
   };
 }
 
-/**
- * Seeds an isolated pool of authenticated shoppers (with shipping address & card)
- * once during k6 setup() so load scenarios measure realistic steady-state commerce
- * rather than synthetic user-registration floods.
- */
 export function seedWorkloadEnvironment(shopperCount = 12): SetupData {
-  // Filter for high-inventory, uncapped SKUs so load tests measure server
-  // performance rather than artificial stock-out / limitPerUser 400 errors.
+  // Filter for high-inventory, uncapped SKUs so load tests don't hit 400 stock-out errors.
   const qtyRes = http.get(`${BASE_URL}/api/Quantitys/`, {
     tags: { endpoint: 'setup_quantities' },
   });
